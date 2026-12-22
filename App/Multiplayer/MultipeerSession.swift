@@ -19,6 +19,7 @@ final class MultipeerSession: NSObject, ObservableObject {
     private var advertiser: MCNearbyServiceAdvertiser?
     private var browser: MCNearbyServiceBrowser?
     private var sequence = 0
+    private var matchID = UUID().uuidString
     private var displayName: String
     private var weaponID: WeaponID
 
@@ -39,6 +40,7 @@ final class MultipeerSession: NSObject, ObservableObject {
         var config = MatchConfig(format: format, evenFooting: evenFooting)
         config.squadCode = SquadCode.generate()
         snapshot = MatchSnapshot(config: config)
+        matchID = UUID().uuidString
         startSession()
         advertiser = MCNearbyServiceAdvertiser(
             peer: peerID,
@@ -99,12 +101,18 @@ final class MultipeerSession: NSObject, ObservableObject {
         snapshot = MatchStateMachine.reduce(snapshot, event: .upsertPlayer(player))
     }
 
-    private func send<T: Encodable>(kind: WireMessageKind, payload: T) {
+    private func send<T: Encodable>(kind: PacketKind, payload: T) {
         guard let session, !session.connectedPeers.isEmpty else { return }
         sequence += 1
-        guard let data = try? WireCodec.encode(kind: kind, senderID: localPlayerID, sequence: sequence, payload: payload) else {
-            return
-        }
+        guard let payloadData = try? JSONEncoder().encode(payload) else { return }
+        let packet = NetPacket(
+            kind: kind,
+            matchID: matchID,
+            senderID: localPlayerID,
+            sequence: sequence,
+            payload: payloadData
+        )
+        guard let data = try? JSONEncoder().encode(packet) else { return }
         try? session.send(data, toPeers: session.connectedPeers, with: .reliable)
     }
 }
@@ -128,9 +136,9 @@ extension MultipeerSession: MCSessionDelegate {
     }
 
     nonisolated func session(_ session: MCSession, didReceive data: Data, fromPeer peerID: MCPeerID) {
-        guard let envelope = try? WireCodec.decodeEnvelope(data) else { return }
+        guard let packet = try? JSONDecoder().decode(NetPacket.self, from: data) else { return }
         Task { @MainActor in
-            if envelope.kind == .hit, let hit = try? WireCodec.decodePayload(HitPayload.self, from: envelope) {
+            if packet.kind == .hit, let hit = try? JSONDecoder().decode(HitPayload.self, from: packet.payload) {
                 self.onHitReceived?(hit)
             }
         }
