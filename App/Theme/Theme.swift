@@ -97,7 +97,7 @@ struct HUDPill<Content: View>: View {
     let highlight: Color
     @ViewBuilder let content: () -> Content
 
-    init(highlight: Color = Color.white.opacity(0.22), @ViewBuilder content: () -> Content) {
+    init(highlight: Color = Color.white.opacity(0.22), @ViewBuilder content: @escaping () -> Content) {
         self.highlight = highlight
         self.content = content
     }
