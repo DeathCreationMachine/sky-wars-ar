@@ -197,27 +197,25 @@ struct HomeView: View {
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    HStack(spacing: 8) {
-                        Text(model.equippedBlaster.displayName.uppercased())
-                            .font(.system(size: 13, weight: .black, design: .rounded))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .fixedSize()
-                        Text("PWR \(model.equippedBlaster.powerRating)")
-                            .font(.system(size: 10, weight: .heavy, design: .rounded))
-                            .foregroundStyle(SkyTheme.cyan)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(SkyTheme.cyan.opacity(0.18)))
-                        Text("•")
-                            .foregroundStyle(SkyTheme.textSecondary)
-                        Label("100% On-Device AR", systemImage: "checkmark.shield.fill")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(SkyTheme.textSecondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .fixedSize()
+                    // Caption under the pedestal. Every piece keeps its natural
+                    // one-line width (so the PWR badge can never be squeezed into a
+                    // tall sliver); if the full line does not fit the center column,
+                    // fall back to a tidy two-line layout.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            blasterNameCaption
+                            powerBadgeCaption
+                            captionDot
+                            onDeviceCaption
+                        }
+                        VStack(spacing: 4) {
+                            blasterNameCaption
+                            HStack(spacing: 8) {
+                                powerBadgeCaption
+                                captionDot
+                                onDeviceCaption
+                            }
+                        }
                     }
                     .padding(.bottom, 2)
                 }
@@ -270,6 +268,39 @@ struct HomeView: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 6)
         }
+    }
+
+    private var blasterNameCaption: some View {
+        Text(model.equippedBlaster.displayName.uppercased())
+            .font(.system(size: 13, weight: .black, design: .rounded))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .fixedSize()
+    }
+
+    private var powerBadgeCaption: some View {
+        Text("PWR \(model.equippedBlaster.powerRating)")
+            .font(.system(size: 10, weight: .heavy, design: .rounded))
+            .foregroundStyle(SkyTheme.cyan)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(SkyTheme.cyan.opacity(0.18)))
+    }
+
+    private var captionDot: some View {
+        Text("•")
+            .foregroundStyle(SkyTheme.textSecondary)
+            .fixedSize()
+    }
+
+    private var onDeviceCaption: some View {
+        Label("100% On-Device AR", systemImage: "checkmark.shield.fill")
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(SkyTheme.textSecondary)
+            .lineLimit(1)
+            .fixedSize()
     }
 }
 

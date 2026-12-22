@@ -48,6 +48,7 @@ struct SimulatorArenaView: UIViewRepresentable {
 
         let scene = context.coordinator.buildArenaScene()
         view.scene = scene
+        view.pointOfView = context.coordinator.cameraNode
         context.coordinator.scnView = view
 
         let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleAimPan(_:)))
@@ -68,7 +69,7 @@ struct SimulatorArenaView: UIViewRepresentable {
 
         private let scene = SCNScene()
         private let cameraRig = SCNNode()
-        private let cameraNode = SCNNode()
+        let cameraNode = SCNNode()
         private let blasterHolder = SCNNode()
         private let enemyRoot = SCNNode()
         private let vfxRoot = SCNNode()
@@ -295,10 +296,9 @@ struct SimulatorArenaView: UIViewRepresentable {
             ]
             for (arch, pos, angle, speed) in specs {
                 let modelName = GameCatalog.droneModelName(for: arch)
-                // DIAG: skip USDZ drones
-                guard arch != .scout, let node = BlasterShowcaseView.loadUSDZNode(named: modelName, targetMaxExtent: arch == .shielder ? 0.86 : 0.68) else { continue }
+                guard let node = BlasterShowcaseView.loadUSDZNode(named: modelName, targetMaxExtent: arch == .shielder ? 0.86 : 0.68) else { continue }
                 node.position = SCNVector3(pos.x, pos.y, pos.z)
-                node.look(at: SCNVector3(0, 1.52, 0))
+                node.faceTargetSafely(SCNVector3(0, 1.52, 0))
                 enemyRoot.addChildNode(node)
 
                 let maxHP = arch == .shielder ? 110 : (arch == .scout ? 75 : 55)
@@ -628,7 +628,7 @@ struct SimulatorArenaView: UIViewRepresentable {
                 let z = -cos(ang) * r
                 let y = enemies[idx].0.baseHeight + sin(Float(time) * 2.2 + Float(idx)) * 0.10
                 enemies[idx].1.position = SCNVector3(x, y, z)
-                enemies[idx].1.look(at: SCNVector3(0, 1.52, 0))
+                enemies[idx].1.faceTargetSafely(SCNVector3(0, 1.52, 0))
 
                 let toE = normalize(SIMD3<Float>(x, 0, z))
                 if dot(toE, normalize(camFwd)) < 0.72 {

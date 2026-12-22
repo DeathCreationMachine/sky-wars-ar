@@ -1,4 +1,5 @@
 import SceneKit
+import simd
 import SwiftUI
 
 enum ShowcaseModelKind: Equatable {
@@ -174,6 +175,13 @@ struct BlasterShowcaseView: UIViewRepresentable {
         }
         let wrapper = SCNNode()
         wrapper.addChildNode(container)
+        // Rebuild every imported USD material as a fresh, fully opaque SceneKit
+        // material. Some exported UsdPreviewSurface graphs (for example the
+        // Crystal Scout's HoloCrystal) arrive with import state that can make the
+        // SceneKit renderer drop the whole frame on the Simulator, leaving combat
+        // black. Copying the visible PBR values into clean materials keeps the
+        // look while guaranteeing the arena draws.
+        wrapper.normalizeImportedMaterials()
         return wrapper
     }
 
@@ -215,6 +223,70 @@ struct BlasterShowcaseView: UIViewRepresentable {
             default:
                 break
             }
+        }
+    }
+}
+
+extension SCNNode {
+    /// Replace USD-imported materials with clean opaque PBR materials that keep
+    /// the original base color, emission, metalness and roughness.
+    func normalizeImportedMaterials() {
+        enumerateHierarchy { node, _ in
+            guard let geometry = node.geometry else { return }
+            let rebuilt = geometry.materials.map { source -> SCNMaterial in
+                let material = SCNMaterial()
+                material.lightingModel = .physicallyBased
+                material.diffuse.contents = source.diffuse.contents
+                material.emission.contents = source.emission.contents
+                material.metalness.contents = source.metalness.contents
+                material.roughness.contents = source.roughness.contents
+                material.normal.contents = source.normal.contents
+                material.transparency = 1.0
+                material.blendMode = .replace
+                material.isDoubleSided = true
+                material.writesToDepthBuffer = true
+                material.readsFromDepthBuffer = true
+                return material
+            }
+            if !rebuilt.isEmpty {
+                geometry.materials = rebuilt
+            }
+        }
+    }
+
+    /// Orient this node so its -Z axis faces `target`, using a safe up vector.
+    /// Falls back to leaving the orientation unchanged when the direction is
+    /// degenerate, so a zero-length or vertical direction can never produce a
+    /// NaN transform (which would blank the SceneKit frame).
+    func faceTargetSafely(_ target: SCNVector3) {
+        let origin = worldPosition
+        var dx = target.x - origin.x
+        var dy = target.y - origin.y
+        var dz = target.z - origin.z
+        let len = sqrt(dx * dx + dy * dy + dz * dz)
+        guard len > 0.0001, len.isFinite else { return }
+        dx /= len; dy /= len; dz /= len
+        // Desired forward is -Z, so the node's +Z axis points away from target.
+        let fz = SIMD3<Float>(-dx, -dy, -dz)
+        var up = SIMD3<Float>(0, 1, 0)
+        if abs(fz.y) > 0.98 {
+            up = SIMD3<Float>(0, 0, 1)
+        }
+        var rx = SIMD3<Float>(up.y * fz.z - up.z * fz.y, up.z * fz.x - up.x * fz.z, up.x * fz.y - up.y * fz.x)
+        let rlen = sqrt(rx.x * rx.x + rx.y * rx.y + rx.z * rx.z)
+        guard rlen > 0.0001 else { return }
+        rx /= rlen
+        let uy = SIMD3<Float>(fz.y * rx.z - fz.z * rx.y, fz.z * rx.x - fz.x * rx.z, fz.x * rx.y - fz.y * rx.x)
+        let m = simd_float3x3(rx, uy, fz)
+        var q = simd_quatf(m)
+        q = q.normalized
+        guard q.vector.x.isFinite, q.vector.y.isFinite, q.vector.z.isFinite, q.vector.w.isFinite else { return }
+        // Convert world orientation into parent space.
+        if let parent {
+            let pq = parent.worldOrientation
+            simdOrientation = simd_mul(pq.inverse, q)
+        } else {
+            simdOrientation = q
         }
     }
 }
