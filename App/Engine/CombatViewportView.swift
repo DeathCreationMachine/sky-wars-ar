@@ -57,6 +57,7 @@ struct SimulatorArenaView: UIViewRepresentable {
         context.coordinator.updateZoom(controller.isZoomed)
     }
 
+    @MainActor
     final class Coordinator: NSObject, SCNSceneRendererDelegate {
         let controller: CombatSessionController
         weak var scnView: SCNView?
@@ -594,7 +595,13 @@ struct SimulatorArenaView: UIViewRepresentable {
             addSparkBurst(at: point, color: .systemOrange, persistent: false)
         }
 
-        func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
+        nonisolated func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
+            Task { @MainActor [weak self] in
+                self?.stepFrame(time: time)
+            }
+        }
+
+        private func stepFrame(time: TimeInterval) {
             guard !LaunchModeArgs.isUITesting else { return }
             let dt = lastTime == 0 ? 0.016 : Float(min(0.05, time - lastTime))
             lastTime = time
@@ -692,6 +699,7 @@ struct DeviceARCombatView: UIViewRepresentable {
 
     func updateUIView(_ uiView: ARView, context: Context) {}
 
+    @MainActor
     final class Coordinator {
         let controller: CombatSessionController
         weak var arView: ARView?
@@ -727,7 +735,10 @@ struct DeviceARCombatView: UIViewRepresentable {
             }
 
             updateSub = arView.scene.subscribe(to: SceneEvents.Update.self) { [weak self] event in
-                self?.step(dt: Float(event.deltaTime))
+                let dt = Float(event.deltaTime)
+                Task { @MainActor [weak self] in
+                    self?.step(dt: dt)
+                }
             }
         }
 
