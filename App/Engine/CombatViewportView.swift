@@ -295,7 +295,8 @@ struct SimulatorArenaView: UIViewRepresentable {
             ]
             for (arch, pos, angle, speed) in specs {
                 let modelName = GameCatalog.droneModelName(for: arch)
-                guard let node = BlasterShowcaseView.loadUSDZNode(named: modelName, targetMaxExtent: arch == .shielder ? 0.86 : 0.68) else { continue }
+                // DIAG: skip USDZ drones
+                guard arch != .scout, let node = BlasterShowcaseView.loadUSDZNode(named: modelName, targetMaxExtent: arch == .shielder ? 0.86 : 0.68) else { continue }
                 node.position = SCNVector3(pos.x, pos.y, pos.z)
                 node.look(at: SCNVector3(0, 1.52, 0))
                 enemyRoot.addChildNode(node)
