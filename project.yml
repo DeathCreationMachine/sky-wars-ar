@@ -15,7 +15,7 @@ settings:
     IPHONEOS_DEPLOYMENT_TARGET: "18.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     MARKETING_VERSION: "2.0.0"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "2"
     CODE_SIGN_STYLE: Automatic
 targets:
   SkyWarsAR:
@@ -25,6 +25,12 @@ targets:
       - path: App
         excludes:
           - Info.plist
+          - "Resources/**"
+          - PrivacyInfo.xcprivacy
+      - path: App/Resources/Models
+        buildPhase: resources
+      - path: App/Resources/Audio
+        buildPhase: resources
       - path: App/PrivacyInfo.xcprivacy
         buildPhase: resources
     dependencies:
@@ -55,14 +61,28 @@ targets:
         GENERATE_INFOPLIST_FILE: true
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/SkyWarsAR.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/SkyWarsAR"
         BUNDLE_LOADER: "$(TEST_HOST)"
+  SkyWarsARUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: SkyWarsARUITests
+    dependencies:
+      - target: SkyWarsAR
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.khalidsaif.skywarsar.uitests
+        GENERATE_INFOPLIST_FILE: true
+        TEST_TARGET_NAME: SkyWarsAR
 schemes:
   SkyWarsAR:
     build:
       targets:
         SkyWarsAR: all
         SkyWarsARTests: [test]
+        SkyWarsARUITests: [test]
     test:
       targets:
         - SkyWarsARTests
+        - SkyWarsARUITests
     run:
       config: Debug

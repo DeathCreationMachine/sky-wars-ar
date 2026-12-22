@@ -1,0 +1,86 @@
+name: Simulator Visual QA Gate
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  visual-qa:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Resolve packages
+        run: xcodebuild -resolvePackageDependencies -project SkyWarsAR.xcodeproj -scheme SkyWarsAR
+
+      - name: Run XCUITest Visual QA Screenshots
+        run: |
+          UDID=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone 16 Pro/ && /Shutdown|Booted/ {print $2; exit}')
+          if [ -z "$UDID" ]; then
+            UDID=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ && /Shutdown|Booted/ {print $2; exit}')
+          fi
+          echo "Using Simulator UDID: $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          rm -rf qa.xcresult qa-screenshots extracted_attachments
+          xcodebuild test             -project SkyWarsAR.xcodeproj             -scheme SkyWarsAR             -destination "platform=iOS Simulator,id=$UDID"             -only-testing:SkyWarsARUITests             -resultBundlePath qa.xcresult             CODE_SIGNING_ALLOWED=NO
+
+      - name: Extract 6 QA Screenshots
+        run: |
+          mkdir -p qa-screenshots extracted_attachments
+          xcrun xcresulttool export attachments --path qa.xcresult --output-path extracted_attachments
+          python3 - <<'PY'
+          import json, os, shutil, glob
+
+          os.makedirs("qa-screenshots", exist_ok=True)
+          manifest_path = os.path.join("extracted_attachments", "manifest.json")
+          expected = ["01-home", "02-armory", "03-combat-hud", "04-boss-wave", "05-squad-tag", "06-victory"]
+
+          if os.path.exists(manifest_path):
+              with open(manifest_path, "r") as f:
+                  manifest = json.load(f)
+              for entry in manifest:
+                  for att in entry.get("attachments", []):
+                      human = att.get("suggestedHumanReadableName", "")
+                      exported = att.get("exportedFileName", "")
+                      src = os.path.join("extracted_attachments", exported)
+                      if not os.path.exists(src):
+                          continue
+                      for key in expected:
+                          if key in human:
+                              shutil.copy2(src, os.path.join("qa-screenshots", f"{key}.png"))
+                              print(f"Extracted {key}.png from {exported}")
+
+          # Fallback match by filename if manifest format differs
+          for key in expected:
+              dst = os.path.join("qa-screenshots", f"{key}.png")
+              if not os.path.exists(dst):
+                  matches = glob.glob(f"extracted_attachments/*{key}*")
+                  if matches:
+                      shutil.copy2(matches[0], dst)
+                      print(f"Fallback extracted {key}.png from {matches[0]}")
+
+          missing = [k for k in expected if not os.path.exists(os.path.join("qa-screenshots", f"{k}.png"))]
+          print("Extracted files:", sorted(os.listdir("qa-screenshots")))
+          if missing:
+              raise SystemExit(f"Missing expected screenshots: {missing}")
+          PY
+
+      - name: Upload QA Screenshots Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-screenshots
+          path: qa-screenshots/*.png
+          retention-days: 14

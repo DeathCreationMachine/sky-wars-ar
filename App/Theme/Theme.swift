@@ -1,78 +1,118 @@
 import SwiftUI
 
-enum Theme {
-    static let bg = Color(red: 0.063, green: 0.067, blue: 0.071)
-    static let surface = Color(red: 0.102, green: 0.110, blue: 0.118)
-    static let surfaceRaised = Color(red: 0.133, green: 0.141, blue: 0.149)
-    static let hairline = Color(red: 0.227, green: 0.239, blue: 0.251)
-    static let text = Color(red: 0.945, green: 0.949, blue: 0.953)
-    static let muted = Color(red: 0.545, green: 0.565, blue: 0.588)
-    static let accent = Color(red: 0.890, green: 0.627, blue: 0.031)
-    static let accentInk = Color(red: 0.090, green: 0.078, blue: 0.035)
-    static let alert = Color(red: 0.886, green: 0.239, blue: 0.239)
-    static let ok = Color(red: 0.420, green: 0.620, blue: 0.455)
+enum SkyTheme {
+    static let navyDeep = Color(red: 0.043, green: 0.086, blue: 0.188)      // #0B1630
+    static let navyMid = Color(red: 0.075, green: 0.169, blue: 0.369)       // #132B5E
+    static let navyPanel = Color(red: 0.065, green: 0.125, blue: 0.255)
+    static let cyan = Color(red: 0.122, green: 0.839, blue: 1.0)          // #1FD6FF
+    static let cyanBright = Color(red: 0.45, green: 0.94, blue: 1.0)
+    static let amber = Color(red: 1.0, green: 0.69, blue: 0.125)          // #FFB020
+    static let gold = Color(red: 1.0, green: 0.82, blue: 0.30)
+    static let threatRed = Color(red: 1.0, green: 0.30, blue: 0.35)       // #FF4D5A
+    static let emerald = Color(red: 0.16, green: 0.90, blue: 0.62)
+    static let textPrimary = Color.white
+    static let textSecondary = Color(red: 0.72, green: 0.82, blue: 0.95)
+    static let cardStroke = Color.white.opacity(0.16)
+    static let cyanStroke = cyan.opacity(0.45)
 
-    static let header = Font.system(size: 28, weight: .bold, design: .default)
-    static let title = Font.system(size: 18, weight: .semibold, design: .default)
-    static let body = Font.system(size: 15, weight: .regular, design: .default)
-    static let readout = Font.system(size: 13, weight: .medium, design: .monospaced)
-    static let readoutLarge = Font.system(size: 22, weight: .semibold, design: .monospaced)
-    static let micro = Font.system(size: 11, weight: .semibold, design: .monospaced)
+    static let backgroundGradient = RadialGradient(
+        colors: [
+            Color(red: 0.10, green: 0.23, blue: 0.48),
+            navyMid,
+            navyDeep
+        ],
+        center: .center,
+        startRadius: 20,
+        endRadius: 520
+    )
 }
 
-struct HairlineBorder: ViewModifier {
-    var color: Color = Theme.hairline
+struct SciFiBackdrop: View {
+    var showGrid: Bool = true
+
+    var body: some View {
+        ZStack {
+            SkyTheme.backgroundGradient
+            if showGrid {
+                Canvas { context, size in
+                    let step: CGFloat = 34
+                    var path = Path()
+                    var x: CGFloat = 0
+                    while x <= size.width {
+                        path.move(to: CGPoint(x: x, y: 0))
+                        path.addLine(to: CGPoint(x: x, y: size.height))
+                        x += step
+                    }
+                    var y: CGFloat = 0
+                    while y <= size.height {
+                        path.move(to: CGPoint(x: 0, y: y))
+                        path.addLine(to: CGPoint(x: size.width, y: y))
+                        y += step
+                    }
+                    context.stroke(path, with: .color(SkyTheme.cyan.opacity(0.065)), lineWidth: 0.75)
+                }
+                .allowsHitTesting(false)
+            }
+            // Subtle bottom cyan holo floor glow
+            RadialGradient(
+                colors: [SkyTheme.cyan.opacity(0.18), Color.clear],
+                center: .bottom,
+                startRadius: 10,
+                endRadius: 340
+            )
+            .allowsHitTesting(false)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+struct GlassCardModifier: ViewModifier {
+    var cornerRadius: CGFloat = 14
+    var highlight: Color = SkyTheme.cardStroke
 
     func body(content: Content) -> some View {
-        content.overlay(
-            Rectangle()
-                .stroke(color, lineWidth: 1)
-        )
+        content
+            .background(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(SkyTheme.navyPanel.opacity(0.78))
+                    .background(
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .fill(.ultraThinMaterial.opacity(0.35))
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(highlight, lineWidth: 1.1)
+            )
     }
 }
 
 extension View {
-    func hairline(_ color: Color = Theme.hairline) -> some View {
-        modifier(HairlineBorder(color: color))
+    func glassCard(cornerRadius: CGFloat = 14, highlight: Color = SkyTheme.cardStroke) -> some View {
+        modifier(GlassCardModifier(cornerRadius: cornerRadius, highlight: highlight))
     }
 }
 
-struct TacticalButton: View {
-    let title: String
-    var fill: Color = Theme.accent
-    var ink: Color = Theme.accentInk
-    var enabled: Bool = true
-    let action: () -> Void
+struct HUDPill<Content: View>: View {
+    let highlight: Color
+    @ViewBuilder let content: () -> Content
 
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(Theme.title)
-                .foregroundStyle(enabled ? ink : Theme.muted)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(enabled ? fill : Theme.surfaceRaised)
-                .hairline(enabled ? fill : Theme.hairline)
-        }
-        .disabled(!enabled)
-        .buttonStyle(.plain)
+    init(highlight: Color = Color.white.opacity(0.22), @ViewBuilder content: () -> Content) {
+        self.highlight = highlight
+        self.content = content
     }
-}
-
-struct GhostButton: View {
-    let title: String
-    let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(Theme.readout)
-                .foregroundStyle(Theme.text)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(Theme.surface)
-                .hairline()
-        }
-        .buttonStyle(.plain)
+        content()
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(Color.black.opacity(0.56))
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(highlight, lineWidth: 1)
+            )
     }
 }
