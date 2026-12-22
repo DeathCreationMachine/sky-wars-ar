@@ -283,8 +283,8 @@ extension SCNNode {
         guard q.vector.x.isFinite, q.vector.y.isFinite, q.vector.z.isFinite, q.vector.w.isFinite else { return }
         // Convert world orientation into parent space.
         if let parent {
-            let pq = parent.worldOrientation
-            simdOrientation = simd_mul(pq.inverse, q)
+            // SCNQuaternion is SCNVector4 and has no inverse; use the simd quaternion.
+            simdOrientation = simd_mul(parent.simdWorldOrientation.inverse, q)
         } else {
             simdOrientation = q
         }
