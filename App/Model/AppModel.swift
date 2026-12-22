@@ -2,6 +2,7 @@ import Combine
 import Foundation
 import SkyWarsCore
 
+@MainActor
 final class AppModel: ObservableObject {
     @Published var screen: AppScreen
     @Published var profile: PlayerProfile

@@ -175,7 +175,16 @@ final class ARCombatController: NSObject, ObservableObject, ARSessionDelegate {
         onPlayerTagged?()
     }
 
-    func session(_ session: ARSession, didUpdate frame: ARFrame) {
+    /// ARKit delivers this on session.delegateQueue, which is set to .main in attach(to:).
+    /// Declared nonisolated so the ARSessionDelegate conformance does not cross actor isolation;
+    /// the body runs synchronously on the main actor, so the ARFrame is never held across a hop.
+    nonisolated func session(_ session: ARSession, didUpdate frame: ARFrame) {
+        MainActor.assumeIsolated {
+            handleFrameUpdate(frame)
+        }
+    }
+
+    private func handleFrameUpdate(_ frame: ARFrame) {
         guard case .squad = mode, let view = arView, !usingDebugArena else { return }
         let orientation = view.window?.windowScene?.interfaceOrientation ?? .landscapeRight
         let locks = detector.detect(
