@@ -1,0 +1,48 @@
+name: iOS Build
+
+on:
+  push:
+    branches: [main, "cursor/**"]
+  pull_request:
+
+jobs:
+  core-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.0"
+      - name: Test SkyWarsCore
+        run: swift test
+
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Resolve packages
+        run: xcodebuild -resolvePackageDependencies -project SkyWarsAR.xcodeproj -scheme SkyWarsAR
+      - name: Unit tests
+        run: |
+          UDID=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ && /Shutdown|Booted/ {print $2; exit}')
+          xcodebuild test \
+            -project SkyWarsAR.xcodeproj \
+            -scheme SkyWarsAR \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -only-testing:SkyWarsARTests \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Build app
+        run: |
+          xcodebuild build \
+            -project SkyWarsAR.xcodeproj \
+            -scheme SkyWarsAR \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO

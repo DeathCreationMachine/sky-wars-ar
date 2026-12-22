@@ -1,0 +1,68 @@
+name: SkyWarsAR
+options:
+  bundleIdPrefix: com.khalidsaif
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+  xcodeVersion: "16.0"
+packages:
+  SkyWarsCore:
+    path: .
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "2.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  SkyWarsAR:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - Info.plist
+      - path: App/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    dependencies:
+      - package: SkyWarsCore
+        product: SkyWarsCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.khalidsaif.skywarsar
+        PRODUCT_NAME: SkyWarsAR
+        INFOPLIST_FILE: App/Info.plist
+        GENERATE_INFOPLIST_FILE: false
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: false
+        TARGETED_DEVICE_FAMILY: "1,2"
+  SkyWarsARTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/SkyWarsCoreTests
+    dependencies:
+      - package: SkyWarsCore
+        product: SkyWarsCore
+      - target: SkyWarsAR
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.khalidsaif.skywarsar.tests
+        GENERATE_INFOPLIST_FILE: true
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/SkyWarsAR.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/SkyWarsAR"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  SkyWarsAR:
+    build:
+      targets:
+        SkyWarsAR: all
+        SkyWarsARTests: [test]
+    test:
+      targets:
+        - SkyWarsARTests
+    run:
+      config: Debug
