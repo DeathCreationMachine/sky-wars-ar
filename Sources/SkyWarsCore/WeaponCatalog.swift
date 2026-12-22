@@ -14,6 +14,20 @@ public struct WeaponDefinition: Equatable, Sendable, Hashable {
     public let splash: Bool
 
     public var fireInterval: TimeInterval { 60.0 / roundsPerMinute }
+
+    public init(id: WeaponID, displayName: String, role: String, damage: Double, roundsPerMinute: Double, magazineSize: Int, reloadSeconds: TimeInterval, hipSpreadDegrees: Double, rangeMeters: Double, pelletCount: Int, splash: Bool) {
+        self.id = id
+        self.displayName = displayName
+        self.role = role
+        self.damage = damage
+        self.roundsPerMinute = roundsPerMinute
+        self.magazineSize = magazineSize
+        self.reloadSeconds = reloadSeconds
+        self.hipSpreadDegrees = hipSpreadDegrees
+        self.rangeMeters = rangeMeters
+        self.pelletCount = pelletCount
+        self.splash = splash
+    }
 }
 
 public enum WeaponCatalog {

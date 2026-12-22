@@ -154,34 +154,43 @@ final class MultipeerSession: NSObject, ObservableObject {
     private func beginCountdown() {
         countdownTimer?.invalidate()
         countdownTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                guard let self else { return }
-                self.snapshot = MatchStateMachine.countdownPulse(self.snapshot)
-                self.broadcastLobby()
-                if self.snapshot.phase == .active {
-                    self.countdownTimer?.invalidate()
-                    self.beginMatchClock()
-                }
+            // Timers scheduled from the main actor fire on the main run loop.
+            MainActor.assumeIsolated {
+                self?.countdownTick()
             }
+        }
+    }
+
+    private func countdownTick() {
+        snapshot = MatchStateMachine.countdownPulse(snapshot)
+        broadcastLobby()
+        if snapshot.phase == .active {
+            countdownTimer?.invalidate()
+            beginMatchClock()
         }
     }
 
     private func beginMatchClock() {
         matchTimer?.invalidate()
         matchTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, self.isHost else { return }
-                self.snapshot = MatchStateMachine.reduce(self.snapshot, event: .tick(0.25))
-                self.broadcastVitals()
-                if self.snapshot.phase == .result {
-                    self.matchTimer?.invalidate()
-                    self.send(kind: .result, payload: ResultPayload(
-                        winnerIDs: self.snapshot.winnerIDs,
-                        reason: self.snapshot.resultReason,
-                        players: self.snapshot.players
-                    ))
-                }
+            // Timers scheduled from the main actor fire on the main run loop.
+            MainActor.assumeIsolated {
+                self?.matchTick()
             }
+        }
+    }
+
+    private func matchTick() {
+        guard isHost else { return }
+        snapshot = MatchStateMachine.reduce(snapshot, event: .tick(0.25))
+        broadcastVitals()
+        if snapshot.phase == .result {
+            matchTimer?.invalidate()
+            send(kind: .result, payload: ResultPayload(
+                winnerIDs: snapshot.winnerIDs,
+                reason: snapshot.resultReason,
+                players: snapshot.players
+            ))
         }
     }
 

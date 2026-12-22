@@ -32,12 +32,25 @@ public struct HelloPayload: Codable, Equatable, Sendable {
     public var squadCode: String
     public var weaponID: WeaponID
     public var upgrades: UpgradeTiers
+
+    public init(displayName: String, squadCode: String, weaponID: WeaponID, upgrades: UpgradeTiers) {
+        self.displayName = displayName
+        self.squadCode = squadCode
+        self.weaponID = weaponID
+        self.upgrades = upgrades
+    }
 }
 
 public struct LobbyPayload: Codable, Equatable, Sendable {
     public var config: MatchConfig
     public var players: [SquadPlayer]
     public var phase: MatchPhase
+
+    public init(config: MatchConfig, players: [SquadPlayer], phase: MatchPhase) {
+        self.config = config
+        self.players = players
+        self.phase = phase
+    }
 }
 
 public struct HitPayload: Codable, Equatable, Sendable {
@@ -47,18 +60,39 @@ public struct HitPayload: Codable, Equatable, Sendable {
     public var weaponID: WeaponID
     public var clientTime: TimeInterval
     public var lockConfidence: Double
+
+    public init(shooterID: String, targetID: String, damage: Int, weaponID: WeaponID, clientTime: TimeInterval, lockConfidence: Double) {
+        self.shooterID = shooterID
+        self.targetID = targetID
+        self.damage = damage
+        self.weaponID = weaponID
+        self.clientTime = clientTime
+        self.lockConfidence = lockConfidence
+    }
 }
 
 public struct VitalsPayload: Codable, Equatable, Sendable {
     public var players: [SquadPlayer]
     public var timeRemaining: TimeInterval
     public var phase: MatchPhase
+
+    public init(players: [SquadPlayer], timeRemaining: TimeInterval, phase: MatchPhase) {
+        self.players = players
+        self.timeRemaining = timeRemaining
+        self.phase = phase
+    }
 }
 
 public struct ResultPayload: Codable, Equatable, Sendable {
     public var winnerIDs: [String]
     public var reason: String
     public var players: [SquadPlayer]
+
+    public init(winnerIDs: [String], reason: String, players: [SquadPlayer]) {
+        self.winnerIDs = winnerIDs
+        self.reason = reason
+        self.players = players
+    }
 }
 
 public enum PacketCodec {

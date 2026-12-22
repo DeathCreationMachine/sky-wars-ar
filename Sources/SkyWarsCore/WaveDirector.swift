@@ -6,6 +6,14 @@ public struct DroneBlueprint: Equatable, Sendable {
     public var contactDamage: Int
     public var moveSpeed: Double
     public var fireInterval: TimeInterval
+
+    public init(archetype: DroneArchetype, maxHP: Int, contactDamage: Int, moveSpeed: Double, fireInterval: TimeInterval) {
+        self.archetype = archetype
+        self.maxHP = maxHP
+        self.contactDamage = contactDamage
+        self.moveSpeed = moveSpeed
+        self.fireInterval = fireInterval
+    }
 }
 
 public struct BossBlueprint: Equatable, Sendable {
@@ -15,6 +23,15 @@ public struct BossBlueprint: Equatable, Sendable {
     public var weakPointCount: Int
     public var ringCount: Int
     public var cycle: Int
+
+    public init(kind: BossKind, maxHP: Int, contactDamage: Int, weakPointCount: Int, ringCount: Int, cycle: Int) {
+        self.kind = kind
+        self.maxHP = maxHP
+        self.contactDamage = contactDamage
+        self.weakPointCount = weakPointCount
+        self.ringCount = ringCount
+        self.cycle = cycle
+    }
 }
 
 public struct WavePlan: Equatable, Sendable {
@@ -23,6 +40,14 @@ public struct WavePlan: Equatable, Sendable {
     public var drones: [DroneBlueprint]
     public var boss: BossBlueprint?
     public var difficultyScale: Double
+
+    public init(wave: Int, isBoss: Bool, drones: [DroneBlueprint], boss: BossBlueprint?, difficultyScale: Double) {
+        self.wave = wave
+        self.isBoss = isBoss
+        self.drones = drones
+        self.boss = boss
+        self.difficultyScale = difficultyScale
+    }
 }
 
 public enum WaveDirector {

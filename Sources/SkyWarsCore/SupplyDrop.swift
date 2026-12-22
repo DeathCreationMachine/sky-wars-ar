@@ -3,6 +3,11 @@ import Foundation
 public struct SupplyOdds: Equatable, Sendable {
     public var rarity: SupplyRarity
     public var probability: Double
+
+    public init(rarity: SupplyRarity, probability: Double) {
+        self.rarity = rarity
+        self.probability = probability
+    }
 }
 
 public struct SupplyItem: Codable, Equatable, Sendable, Hashable, Identifiable {
@@ -23,6 +28,12 @@ public struct SupplyDropResult: Codable, Equatable, Sendable {
     public var dayStamp: String
     public var item: SupplyItem
     public var rolledAt: Date
+
+    public init(dayStamp: String, item: SupplyItem, rolledAt: Date) {
+        self.dayStamp = dayStamp
+        self.item = item
+        self.rolledAt = rolledAt
+    }
 }
 
 public enum SupplyDrop {

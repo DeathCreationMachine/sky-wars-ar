@@ -33,6 +33,13 @@ public struct DamageResult: Equatable, Sendable {
     public var appliedDamage: Int
     public var didCrit: Bool
     public var outOfRange: Bool
+
+    public init(rawDamage: Double, appliedDamage: Int, didCrit: Bool, outOfRange: Bool) {
+        self.rawDamage = rawDamage
+        self.appliedDamage = appliedDamage
+        self.didCrit = didCrit
+        self.outOfRange = outOfRange
+    }
 }
 
 public enum CombatMath {

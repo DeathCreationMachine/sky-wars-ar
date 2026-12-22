@@ -52,6 +52,19 @@ public struct ResolvedWeaponStats: Equatable, Sendable {
     public let critMultiplier: Double
 
     public var fireInterval: TimeInterval { 60.0 / max(roundsPerMinute, 1) }
+
+    public init(weaponID: WeaponID, damage: Double, roundsPerMinute: Double, magazineSize: Int, reloadSeconds: TimeInterval, hipSpreadDegrees: Double, rangeMeters: Double, pelletCount: Int, splash: Bool, critMultiplier: Double) {
+        self.weaponID = weaponID
+        self.damage = damage
+        self.roundsPerMinute = roundsPerMinute
+        self.magazineSize = magazineSize
+        self.reloadSeconds = reloadSeconds
+        self.hipSpreadDegrees = hipSpreadDegrees
+        self.rangeMeters = rangeMeters
+        self.pelletCount = pelletCount
+        self.splash = splash
+        self.critMultiplier = critMultiplier
+    }
 }
 
 public enum Gunsmith {
