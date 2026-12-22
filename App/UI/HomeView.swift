@@ -201,6 +201,9 @@ struct HomeView: View {
                         Text(model.equippedBlaster.displayName.uppercased())
                             .font(.system(size: 13, weight: .black, design: .rounded))
                             .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .fixedSize()
                         Text("PWR \(model.equippedBlaster.powerRating)")
                             .font(.system(size: 10, weight: .heavy, design: .rounded))
                             .foregroundStyle(SkyTheme.cyan)
@@ -212,6 +215,9 @@ struct HomeView: View {
                         Label("100% On-Device AR", systemImage: "checkmark.shield.fill")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(SkyTheme.textSecondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .fixedSize()
                     }
                     .padding(.bottom, 2)
                 }

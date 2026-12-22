@@ -12,7 +12,7 @@ final class ScreenshotTests: XCTestCase {
         app.launchArguments = ["-ui-testing", arg]
         app.launch()
         // Wait for SceneKit 3D USDZ models & SwiftUI layout to render cleanly
-        sleep(3)
+        sleep(5)
         let screenshot = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = name

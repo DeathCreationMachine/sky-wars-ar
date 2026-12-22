@@ -41,6 +41,10 @@ struct SimulatorArenaView: UIViewRepresentable {
         view.autoenablesDefaultLighting = false
         view.preferredFramesPerSecond = 60
         view.delegate = context.coordinator
+        // Keep SceneKit drawing continuously; without this a freshly presented
+        // SCNView can stay black until the first redraw request.
+        view.rendersContinuously = true
+        view.isPlaying = true
 
         let scene = context.coordinator.buildArenaScene()
         view.scene = scene
@@ -326,6 +330,9 @@ struct SimulatorArenaView: UIViewRepresentable {
             guard let bossNode = BlasterShowcaseView.loadUSDZNode(named: modelName, targetMaxExtent: 1.48) else { return }
             let pos = SIMD3<Float>(-0.08, 1.66, -3.45)
             bossNode.position = SCNVector3(pos.x, pos.y, pos.z)
+            // The Core Guardian model faces away from the player by default; turn its
+            // detailed face (amber core + triangle nodes) toward the camera.
+            bossNode.eulerAngles = SCNVector3(0, Float.pi, 0)
             enemyRoot.addChildNode(bossNode)
 
             // Holographic cyan + amber counter-rotating energy shield rings around boss (matching mockup-2)

@@ -22,6 +22,8 @@ struct BlasterShowcaseView: UIViewRepresentable {
         view.antialiasingMode = .multisampling4X
         view.autoenablesDefaultLighting = false
         view.allowsCameraControl = false
+        view.rendersContinuously = true
+        view.isPlaying = true
         view.preferredFramesPerSecond = 60
         view.scene = buildScene(coordinator: context.coordinator)
 
@@ -61,7 +63,7 @@ struct BlasterShowcaseView: UIViewRepresentable {
         keyLight.light = SCNLight()
         keyLight.light?.type = .directional
         keyLight.light?.color = UIColor(red: 0.96, green: 0.98, blue: 1.0, alpha: 1.0)
-        keyLight.light?.intensity = 1350
+        keyLight.light?.intensity = 900
         keyLight.eulerAngles = SCNVector3(-0.55, 0.45, 0)
         scene.rootNode.addChildNode(keyLight)
 
@@ -77,7 +79,7 @@ struct BlasterShowcaseView: UIViewRepresentable {
         rimLight.light = SCNLight()
         rimLight.light?.type = .omni
         rimLight.light?.color = UIColor(red: 0.14, green: 0.87, blue: 1.0, alpha: 1.0)
-        rimLight.light?.intensity = 850
+        rimLight.light?.intensity = 600
         rimLight.position = SCNVector3(0.0, -0.18, 0.32)
         scene.rootNode.addChildNode(rimLight)
 
@@ -85,7 +87,7 @@ struct BlasterShowcaseView: UIViewRepresentable {
         ambient.light = SCNLight()
         ambient.light?.type = .ambient
         ambient.light?.color = UIColor(red: 0.24, green: 0.34, blue: 0.52, alpha: 1.0)
-        ambient.light?.intensity = 420
+        ambient.light?.intensity = 300
         scene.rootNode.addChildNode(ambient)
 
         // Pedestal
