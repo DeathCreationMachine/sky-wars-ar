@@ -100,8 +100,9 @@ final class CombatSessionController: ObservableObject {
 
         self.maxShield = model.maxShieldHP
         self.playerShield = initialBossWave ? Int(Double(model.maxShieldHP) * 0.84) : Int(Double(model.maxShieldHP) * 0.78)
-        self.maxAmmo = max(12, stats.magazineSize)
-        self.ammo = initialBossWave ? max(1, maxAmmo / 2) : max(1, Int(Double(maxAmmo) * 0.68))
+        let magazineCapacity = max(12, stats.magazineSize)
+        self.maxAmmo = magazineCapacity
+        self.ammo = initialBossWave ? max(1, magazineCapacity / 2) : max(1, Int(Double(magazineCapacity) * 0.68))
         self.wave = initialBossWave ? 5 : 2
         self.bossActive = initialBossWave
 
