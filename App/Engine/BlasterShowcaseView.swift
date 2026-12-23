@@ -151,7 +151,14 @@ struct BlasterShowcaseView: UIViewRepresentable {
         case .blaster(let modelName, let finishID):
             if let model = Self.loadUSDZNode(named: modelName, targetMaxExtent: 0.72) {
                 let finish = GameCatalog.finish(for: finishID)
-                if finishID != "finish_arctic" {
+                if finishID == "finish_arctic" {
+                    // "Arctic Ceramic" is the default factory look. In the pitch the
+                    // Pulse Carbine is a dark-metallic slate / gunmetal rifle with
+                    // thin cyan energy strips, so the showcase restores those body
+                    // colours by material name instead of leaving pale panels that
+                    // read as a solid cyan rifle on the bright holo stage.
+                    Self.applyShowcaseFactoryFinish(to: model)
+                } else {
                     Self.applyFinishTint(to: model, finish: finish)
                 }
                 // Angle hero blaster cleanly in 3/4 profile like mockup-3-armory-home
@@ -212,6 +219,37 @@ struct BlasterShowcaseView: UIViewRepresentable {
             container.position = SCNVector3(-cx, -cy, -cz)
         }
         return wrapper
+    }
+
+    /// Factory body colours for the showcase rifle (dark metallic slate body,
+    /// gunmetal grip, silver / slate panels). Cyan and amber stay only on the
+    /// emissive accent strips.
+    static func applyShowcaseFactoryFinish(to root: SCNNode) {
+        let body: [String: (UIColor, CGFloat, CGFloat)] = [
+            // name: (diffuse, metalness, roughness)
+            "GraphiteFrame": (UIColor(red: 0.11, green: 0.12, blue: 0.15, alpha: 1), 0.70, 0.38),
+            "TacticalPoly": (UIColor(red: 0.08, green: 0.09, blue: 0.11, alpha: 1), 0.20, 0.55),
+            "SlatePanel": (UIColor(red: 0.24, green: 0.27, blue: 0.32, alpha: 1), 0.65, 0.36),
+            "SilverPanel": (UIColor(red: 0.46, green: 0.49, blue: 0.54, alpha: 1), 0.60, 0.32),
+            "LightPanel": (UIColor(red: 0.56, green: 0.59, blue: 0.64, alpha: 1), 0.45, 0.34),
+            "BrushedSteel": (UIColor(red: 0.42, green: 0.46, blue: 0.52, alpha: 1), 0.85, 0.26),
+        ]
+        root.enumerateHierarchy { node, _ in
+            guard let geom = node.geometry else { return }
+            var changed = false
+            let mats = geom.materials.map { mat -> SCNMaterial in
+                guard let name = mat.name, let spec = body[name] else { return mat }
+                let copy = mat.copy() as? SCNMaterial ?? mat
+                copy.lightingModel = .physicallyBased
+                copy.diffuse.contents = spec.0
+                copy.metalness.contents = NSNumber(value: Double(spec.1))
+                copy.roughness.contents = NSNumber(value: Double(spec.2))
+                copy.emission.contents = UIColor.black
+                changed = true
+                return copy
+            }
+            if changed { geom.materials = mats }
+        }
     }
 
     static func applyFinishTint(to root: SCNNode, finish: WeaponFinish) {
