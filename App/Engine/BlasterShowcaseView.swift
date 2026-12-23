@@ -27,6 +27,9 @@ struct BlasterShowcaseView: UIViewRepresentable {
         view.isPlaying = true
         view.preferredFramesPerSecond = 60
         view.scene = buildScene(coordinator: context.coordinator)
+        // Pin the camera explicitly so the hero blaster is framed identically on
+        // Home, Armory and Victory.
+        view.pointOfView = context.coordinator.cameraNode
 
         if interactiveRotation {
             let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePan(_:)))
@@ -38,7 +41,22 @@ struct BlasterShowcaseView: UIViewRepresentable {
     func updateUIView(_ uiView: SCNView, context: Context) {
         if context.coordinator.lastKind != kind || context.coordinator.lastShowPedestal != showPedestal {
             uiView.scene = buildScene(coordinator: context.coordinator)
+            uiView.pointOfView = context.coordinator.cameraNode
         }
+        if uiView.pointOfView !== context.coordinator.cameraNode, context.coordinator.cameraNode != nil {
+            uiView.pointOfView = context.coordinator.cameraNode
+        }
+        uiView.setNeedsDisplay()
+    }
+
+    /// Give the SCNView an explicit size from SwiftUI's proposal so the stage can
+    /// never collapse to an empty drawable inside flexible stacks.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: SCNView, context: Context) -> CGSize? {
+        var w = proposal.width ?? 320
+        var h = proposal.height ?? 240
+        if !w.isFinite || w <= 0 { w = 320 }
+        if !h.isFinite || h <= 0 { h = 240 }
+        return CGSize(width: w, height: h)
     }
 
     private func buildScene(coordinator: Coordinator) -> SCNScene {
@@ -51,7 +69,7 @@ struct BlasterShowcaseView: UIViewRepresentable {
         // shading, so the blaster reads as dark metal instead of flat white.
         if let env = SceneTextures.image(named: "env_studio") {
             scene.lightingEnvironment.contents = env
-            scene.lightingEnvironment.intensity = 1.35
+            scene.lightingEnvironment.intensity = 0.9
         }
 
         // Camera framed at a sleek 3/4 hero angle matching mockup-3-armory-home
@@ -60,22 +78,18 @@ struct BlasterShowcaseView: UIViewRepresentable {
         camera.fieldOfView = 34
         camera.zNear = 0.05
         camera.zFar = 40
-        camera.wantsHDR = true
-        camera.bloomIntensity = 0.45
-        camera.bloomThreshold = 0.75
-        camera.bloomBlurRadius = 8
-        camera.exposureOffset = -0.15
         cameraNode.camera = camera
         cameraNode.position = SCNVector3(0.0, 0.22, 1.30)
         cameraNode.look(at: SCNVector3(0.0, 0.04, 0.0))
         scene.rootNode.addChildNode(cameraNode)
+        coordinator.cameraNode = cameraNode
 
         // Studio 3-point + cyan holo under-glow lighting
         let keyLight = SCNNode()
         keyLight.light = SCNLight()
         keyLight.light?.type = .directional
         keyLight.light?.color = UIColor(red: 0.96, green: 0.98, blue: 1.0, alpha: 1.0)
-        keyLight.light?.intensity = 650
+        keyLight.light?.intensity = 780
         keyLight.eulerAngles = SCNVector3(-0.55, 0.45, 0)
         scene.rootNode.addChildNode(keyLight)
 
@@ -83,7 +97,7 @@ struct BlasterShowcaseView: UIViewRepresentable {
         fillLight.light = SCNLight()
         fillLight.light?.type = .directional
         fillLight.light?.color = UIColor(red: 0.55, green: 0.78, blue: 1.0, alpha: 1.0)
-        fillLight.light?.intensity = 260
+        fillLight.light?.intensity = 340
         fillLight.eulerAngles = SCNVector3(-0.2, -1.1, 0)
         scene.rootNode.addChildNode(fillLight)
 
@@ -91,7 +105,7 @@ struct BlasterShowcaseView: UIViewRepresentable {
         rimLight.light = SCNLight()
         rimLight.light?.type = .omni
         rimLight.light?.color = UIColor(red: 0.14, green: 0.87, blue: 1.0, alpha: 1.0)
-        rimLight.light?.intensity = 380
+        rimLight.light?.intensity = 220
         rimLight.position = SCNVector3(0.0, -0.18, 0.32)
         scene.rootNode.addChildNode(rimLight)
 
@@ -99,7 +113,7 @@ struct BlasterShowcaseView: UIViewRepresentable {
         ambient.light = SCNLight()
         ambient.light?.type = .ambient
         ambient.light?.color = UIColor(red: 0.24, green: 0.34, blue: 0.52, alpha: 1.0)
-        ambient.light?.intensity = 60
+        ambient.light?.intensity = 220
         scene.rootNode.addChildNode(ambient)
 
         // Pedestal
@@ -215,6 +229,7 @@ struct BlasterShowcaseView: UIViewRepresentable {
 
     final class Coordinator: NSObject {
         weak var heroPivot: SCNNode?
+        weak var cameraNode: SCNNode?
         var lastKind: ShowcaseModelKind?
         var lastShowPedestal: Bool = true
         private var lastPanX: CGFloat = 0
@@ -253,9 +268,14 @@ extension SCNNode {
                 material.diffuse.contents = source.diffuse.contents
                 if let emission = source.emission.contents as? UIColor {
                     material.emission.contents = SceneTextures.compressHDR(emission)
-                } else if source.emission.contents != nil {
-                    material.emission.contents = source.emission.contents
+                } else if let image = source.emission.contents, !(image is UIColor) {
+                    material.emission.contents = image
+                } else {
+                    material.emission.contents = UIColor.black
                 }
+                // Subtle glows: the pitch shows thin cyan accent strips, not a
+                // rifle flooded with cyan light.
+                material.emission.intensity = 0.6
                 material.metalness.contents = source.metalness.contents ?? NSNumber(value: 0.2)
                 material.roughness.contents = source.roughness.contents ?? NSNumber(value: 0.4)
                 material.transparency = 1.0
@@ -326,7 +346,8 @@ enum SceneTextures {
         guard color.getRed(&r, green: &g, blue: &b, alpha: &a) else { return color }
         func curve(_ v: CGFloat) -> CGFloat {
             let x = max(0, v)
-            return x <= 1 ? x : 1 - 0.35 / (1 + (x - 1) * 1.6)
+            // Keep real glows coloured but below clipping (HDR bloom is off).
+            return x <= 0.6 ? x : 0.6 + 0.32 * (1 - exp(-(x - 0.6) * 0.9))
         }
         return UIColor(red: curve(r), green: curve(g), blue: curve(b), alpha: 1)
     }

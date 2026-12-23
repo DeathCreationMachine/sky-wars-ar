@@ -49,6 +49,7 @@ struct SimulatorArenaView: UIViewRepresentable {
         let scene = context.coordinator.buildArenaScene()
         view.scene = scene
         view.pointOfView = context.coordinator.cameraNode
+        view.setNeedsDisplay()
         context.coordinator.scnView = view
 
         let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleAimPan(_:)))
@@ -111,7 +112,7 @@ struct SimulatorArenaView: UIViewRepresentable {
             scene.background.contents = UIColor(red: 0.80, green: 0.78, blue: 0.74, alpha: 1.0)
             if let env = SceneTextures.image(named: "env_room") {
                 scene.lightingEnvironment.contents = env
-                scene.lightingEnvironment.intensity = 1.25
+                scene.lightingEnvironment.intensity = 0.7
             }
 
             // Camera
@@ -119,11 +120,6 @@ struct SimulatorArenaView: UIViewRepresentable {
             cam.fieldOfView = 58
             cam.zNear = 0.05
             cam.zFar = 60
-            cam.wantsHDR = true
-            cam.bloomIntensity = 0.55
-            cam.bloomThreshold = 0.7
-            cam.bloomBlurRadius = 10
-            cam.exposureOffset = -0.1
             cameraNode.camera = cam
             cameraRig.position = SCNVector3(0, 1.52, 0)
             cameraRig.addChildNode(cameraNode)
@@ -137,7 +133,7 @@ struct SimulatorArenaView: UIViewRepresentable {
             sun.light = SCNLight()
             sun.light?.type = .directional
             sun.light?.color = UIColor(red: 1.0, green: 0.98, blue: 0.94, alpha: 1.0)
-            sun.light?.intensity = 950
+            sun.light?.intensity = 520
             sun.eulerAngles = SCNVector3(-0.62, -0.95, 0)
             sun.light?.castsShadow = true
             sun.light?.shadowMode = .deferred
@@ -151,7 +147,7 @@ struct SimulatorArenaView: UIViewRepresentable {
             bounce.light = SCNLight()
             bounce.light?.type = .directional
             bounce.light?.color = UIColor(red: 0.65, green: 0.82, blue: 1.0, alpha: 1.0)
-            bounce.light?.intensity = 240
+            bounce.light?.intensity = 170
             bounce.eulerAngles = SCNVector3(0.35, 1.2, 0)
             scene.rootNode.addChildNode(bounce)
 
@@ -159,7 +155,7 @@ struct SimulatorArenaView: UIViewRepresentable {
             ambient.light = SCNLight()
             ambient.light?.type = .ambient
             ambient.light?.color = UIColor(red: 0.66, green: 0.70, blue: 0.76, alpha: 1.0)
-            ambient.light?.intensity = 90
+            ambient.light?.intensity = 200
             scene.rootNode.addChildNode(ambient)
 
             scene.rootNode.addChildNode(enemyRoot)
@@ -282,7 +278,7 @@ struct SimulatorArenaView: UIViewRepresentable {
             daylight.light = SCNLight()
             daylight.light?.type = .omni
             daylight.light?.color = UIColor(red: 1.0, green: 0.98, blue: 0.92, alpha: 1)
-            daylight.light?.intensity = 380
+            daylight.light?.intensity = 140
             daylight.light?.attenuationEndDistance = 7
             daylight.position = SCNVector3(3.9, 2.1, winZ)
             room.addChildNode(daylight)

@@ -189,14 +189,19 @@ struct HomeView: View {
 
                 // Center Stage: 3D Blaster on Holo Pedestal
                 VStack(spacing: 4) {
-                    BlasterShowcaseView(
-                        kind: .blaster(
-                            modelName: model.equippedBlaster.modelName,
-                            finishID: model.equippedFinishID
-                        ),
-                        interactiveRotation: true,
-                        showPedestal: true
-                    )
+                    // Explicit stage size from the column's geometry so the 3D
+                    // showcase always gets a real, non-zero drawable on Home.
+                    GeometryReader { geo in
+                        BlasterShowcaseView(
+                            kind: .blaster(
+                                modelName: model.equippedBlaster.modelName,
+                                finishID: model.equippedFinishID
+                            ),
+                            interactiveRotation: true,
+                            showPedestal: true
+                        )
+                        .frame(width: max(geo.size.width, 1), height: max(geo.size.height, 1))
+                    }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                     .frame(minHeight: 210)
                     .layoutPriority(1)
