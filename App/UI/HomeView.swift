@@ -140,6 +140,8 @@ struct HomeView: View {
                                     .font(.system(size: 10, weight: .semibold))
                                     .foregroundStyle(SkyTheme.amber)
                                     .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
+                                    .allowsTightening(true)
                             }
                             Spacer()
                             Image(systemName: "chevron.right")
@@ -183,7 +185,7 @@ struct HomeView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("home-squad-tag")
                 }
-                .frame(width: 236)
+                .frame(width: 250)
 
                 // Center Stage: 3D Blaster on Holo Pedestal
                 VStack(spacing: 4) {
@@ -195,28 +197,18 @@ struct HomeView: View {
                         interactiveRotation: true,
                         showPedestal: true
                     )
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                    .frame(minHeight: 210)
+                    .layoutPriority(1)
 
-                    // Caption under the pedestal. Every piece keeps its natural
-                    // one-line width (so the PWR badge can never be squeezed into a
-                    // tall sliver); if the full line does not fit the center column,
-                    // fall back to a tidy two-line layout.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 8) {
-                            blasterNameCaption
-                            powerBadgeCaption
-                            captionDot
-                            onDeviceCaption
-                        }
-                        VStack(spacing: 4) {
-                            blasterNameCaption
-                            HStack(spacing: 8) {
-                                powerBadgeCaption
-                                captionDot
-                                onDeviceCaption
-                            }
-                        }
+                    HStack(spacing: 8) {
+                        blasterNameCaption
+                        powerBadgeCaption
+                        captionDot
+                        onDeviceCaption
                     }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .padding(.bottom, 2)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

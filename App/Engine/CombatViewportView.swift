@@ -108,13 +108,22 @@ struct SimulatorArenaView: UIViewRepresentable {
         }
 
         func buildArenaScene() -> SCNScene {
-            scene.background.contents = UIColor(red: 0.72, green: 0.77, blue: 0.83, alpha: 1.0)
+            scene.background.contents = UIColor(red: 0.80, green: 0.78, blue: 0.74, alpha: 1.0)
+            if let env = SceneTextures.image(named: "env_room") {
+                scene.lightingEnvironment.contents = env
+                scene.lightingEnvironment.intensity = 1.25
+            }
 
             // Camera
             let cam = SCNCamera()
             cam.fieldOfView = 58
             cam.zNear = 0.05
             cam.zFar = 60
+            cam.wantsHDR = true
+            cam.bloomIntensity = 0.55
+            cam.bloomThreshold = 0.7
+            cam.bloomBlurRadius = 10
+            cam.exposureOffset = -0.1
             cameraNode.camera = cam
             cameraRig.position = SCNVector3(0, 1.52, 0)
             cameraRig.addChildNode(cameraNode)
@@ -128,15 +137,21 @@ struct SimulatorArenaView: UIViewRepresentable {
             sun.light = SCNLight()
             sun.light?.type = .directional
             sun.light?.color = UIColor(red: 1.0, green: 0.98, blue: 0.94, alpha: 1.0)
-            sun.light?.intensity = 1250
-            sun.eulerAngles = SCNVector3(-0.62, -0.55, 0)
+            sun.light?.intensity = 950
+            sun.eulerAngles = SCNVector3(-0.62, -0.95, 0)
+            sun.light?.castsShadow = true
+            sun.light?.shadowMode = .deferred
+            sun.light?.shadowColor = UIColor(white: 0, alpha: 0.45)
+            sun.light?.shadowRadius = 6
+            sun.light?.shadowSampleCount = 8
+            sun.light?.orthographicScale = 6
             scene.rootNode.addChildNode(sun)
 
             let bounce = SCNNode()
             bounce.light = SCNLight()
             bounce.light?.type = .directional
             bounce.light?.color = UIColor(red: 0.65, green: 0.82, blue: 1.0, alpha: 1.0)
-            bounce.light?.intensity = 520
+            bounce.light?.intensity = 240
             bounce.eulerAngles = SCNVector3(0.35, 1.2, 0)
             scene.rootNode.addChildNode(bounce)
 
@@ -144,7 +159,7 @@ struct SimulatorArenaView: UIViewRepresentable {
             ambient.light = SCNLight()
             ambient.light?.type = .ambient
             ambient.light?.color = UIColor(red: 0.66, green: 0.70, blue: 0.76, alpha: 1.0)
-            ambient.light?.intensity = 680
+            ambient.light?.intensity = 90
             scene.rootNode.addChildNode(ambient)
 
             scene.rootNode.addChildNode(enemyRoot)
@@ -172,99 +187,207 @@ struct SimulatorArenaView: UIViewRepresentable {
         private func buildModernRoomEnvironment() {
             let room = SCNNode()
 
-            // Warm oak-toned hardwood floor
+            func box(_ w: CGFloat, _ h: CGFloat, _ l: CGFloat, _ mat: SCNMaterial, chamfer: CGFloat = 0.01) -> SCNNode {
+                let g = SCNBox(width: w, height: h, length: l, chamferRadius: chamfer)
+                g.materials = [mat]
+                return SCNNode(geometry: g)
+            }
+            func solid(_ color: UIColor, roughness: CGFloat = 0.6, metalness: CGFloat = 0.0, emission: UIColor? = nil) -> SCNMaterial {
+                let m = SCNMaterial()
+                m.lightingModel = .physicallyBased
+                m.diffuse.contents = color
+                m.roughness.contents = NSNumber(value: Double(roughness))
+                m.metalness.contents = NSNumber(value: Double(metalness))
+                if let emission { m.emission.contents = emission }
+                return m
+            }
+
+            // Warm oak hardwood floor
             let floorGeom = SCNPlane(width: 14, height: 14)
-            let floorMat = SCNMaterial()
-            floorMat.diffuse.contents = UIColor(red: 0.56, green: 0.49, blue: 0.41, alpha: 1.0)
-            floorMat.roughness.contents = 0.65
-            floorGeom.materials = [floorMat]
+            floorGeom.materials = [SceneTextures.textured("tex_floor_oak", roughness: 0.42, repeatUV: 5)]
             let floorNode = SCNNode(geometry: floorGeom)
             floorNode.eulerAngles.x = -.pi / 2
             room.addChildNode(floorNode)
 
-            // Subtle woven living-room rug
-            let rugGeom = SCNBox(width: 5.4, height: 0.02, length: 3.6, chamferRadius: 0.01)
-            let rugMat = SCNMaterial()
-            rugMat.diffuse.contents = UIColor(red: 0.44, green: 0.41, blue: 0.37, alpha: 1.0)
-            rugMat.roughness.contents = 0.92
-            rugGeom.materials = [rugMat]
-            let rug = SCNNode(geometry: rugGeom)
-            rug.position = SCNVector3(0, 0.01, -3.4)
+            // Woven light rug
+            let rug = box(5.2, 0.018, 3.5, SceneTextures.textured("tex_rug", roughness: 0.95), chamfer: 0.006)
+            rug.position = SCNVector3(-0.3, 0.009, -3.3)
             room.addChildNode(rug)
 
-            // Warm neutral back wall
+            // Warm plaster walls
+            let wallMat = SceneTextures.textured("tex_wall", roughness: 0.9, repeatUV: 3)
             let backWall = SCNNode(geometry: SCNPlane(width: 14, height: 4.5))
-            let wallMat = SCNMaterial()
-            wallMat.diffuse.contents = UIColor(red: 0.62, green: 0.59, blue: 0.55, alpha: 1.0)
-            wallMat.roughness.contents = 0.85
             backWall.geometry?.materials = [wallMat]
             backWall.position = SCNVector3(0, 2.25, -5.8)
             room.addChildNode(backWall)
 
-            // Left & right architectural walls
             let leftWall = SCNNode(geometry: SCNPlane(width: 14, height: 4.5))
             leftWall.geometry?.materials = [wallMat]
             leftWall.eulerAngles.y = .pi / 2
             leftWall.position = SCNVector3(-5.8, 2.25, 0)
             room.addChildNode(leftWall)
 
-            // Bright daylight window on right wall (echoing mockup-1 sunlit room)
-            let windowFrame = SCNNode(geometry: SCNBox(width: 0.14, height: 2.8, length: 3.8, chamferRadius: 0.02))
-            let frameMat = SCNMaterial()
-            frameMat.diffuse.contents = UIColor(red: 0.16, green: 0.18, blue: 0.21, alpha: 1.0)
-            windowFrame.geometry?.materials = [frameMat]
-            windowFrame.position = SCNVector3(4.9, 1.9, -3.4)
-            room.addChildNode(windowFrame)
+            let rightWall = SCNNode(geometry: SCNPlane(width: 14, height: 4.5))
+            rightWall.geometry?.materials = [wallMat]
+            rightWall.eulerAngles.y = -.pi / 2
+            rightWall.position = SCNVector3(4.6, 2.25, 0)
+            room.addChildNode(rightWall)
 
-            let windowGlass = SCNNode(geometry: SCNPlane(width: 3.5, height: 2.55))
-            let skyMat = SCNMaterial()
-            skyMat.diffuse.contents = UIColor(red: 0.82, green: 0.91, blue: 0.97, alpha: 1.0)
-            skyMat.emission.contents = UIColor(red: 0.55, green: 0.68, blue: 0.78, alpha: 1.0)
-            windowGlass.geometry?.materials = [skyMat]
-            windowGlass.eulerAngles.y = -.pi / 2
-            windowGlass.position = SCNVector3(4.82, 1.9, -3.4)
-            room.addChildNode(windowGlass)
+            // Skirting boards
+            let skirtMat = solid(UIColor(white: 0.92, alpha: 1), roughness: 0.5)
+            let skirtBack = box(14, 0.12, 0.03, skirtMat, chamfer: 0.004)
+            skirtBack.position = SCNVector3(0, 0.06, -5.78)
+            room.addChildNode(skirtBack)
 
-            // Modern charcoal sofa & walnut coffee table silhouette for authentic indoor AR depth
-            let sofaBase = SCNNode(geometry: SCNBox(width: 3.4, height: 0.58, length: 1.05, chamferRadius: 0.08))
-            let sofaMat = SCNMaterial()
-            sofaMat.diffuse.contents = UIColor(red: 0.34, green: 0.35, blue: 0.37, alpha: 1.0)
-            sofaMat.roughness.contents = 0.88
-            sofaBase.geometry?.materials = [sofaMat]
-            sofaBase.position = SCNVector3(-0.9, 0.34, -4.6)
+            // Ceiling
+            let ceiling = SCNNode(geometry: SCNPlane(width: 14, height: 14))
+            ceiling.geometry?.materials = [solid(UIColor(white: 0.95, alpha: 1), roughness: 0.95)]
+            ceiling.eulerAngles.x = .pi / 2
+            ceiling.position = SCNVector3(0, 3.6, 0)
+            room.addChildNode(ceiling)
+
+            // Large black-framed daylight window on the right wall with garden view
+            let frameMat = solid(UIColor(red: 0.08, green: 0.08, blue: 0.09, alpha: 1), roughness: 0.4, metalness: 0.3)
+            let winZ: Float = -3.3
+            let winX: Float = 4.56
+            let garden = SCNNode(geometry: SCNPlane(width: 3.3, height: 2.5))
+            let gardenMat = SCNMaterial()
+            gardenMat.lightingModel = .constant
+            gardenMat.diffuse.contents = SceneTextures.image(named: "tex_window_garden") ?? UIColor(red: 0.6, green: 0.78, blue: 0.55, alpha: 1)
+            garden.geometry?.materials = [gardenMat]
+            garden.eulerAngles.y = -.pi / 2
+            garden.position = SCNVector3(winX, 1.95, winZ)
+            room.addChildNode(garden)
+            // outer frame
+            let frameT: CGFloat = 0.07
+            for (dy, dz, w, l) in [(1.27, 0.0, frameT, 3.44), (-1.27, 0.0, frameT, 3.44)] as [(Float, Float, CGFloat, CGFloat)] {
+                let f = box(0.08, w, l, frameMat, chamfer: 0.005)
+                f.position = SCNVector3(winX - 0.02, 1.95 + dy, winZ + dz)
+                room.addChildNode(f)
+            }
+            for dz in [-1.68, 1.68] as [Float] {
+                let f = box(0.08, 2.6, frameT, frameMat, chamfer: 0.005)
+                f.position = SCNVector3(winX - 0.02, 1.95, winZ + dz)
+                room.addChildNode(f)
+            }
+            // muntins
+            let mv = box(0.05, 2.5, 0.04, frameMat, chamfer: 0.004)
+            mv.position = SCNVector3(winX - 0.02, 1.95, winZ)
+            room.addChildNode(mv)
+            let mh = box(0.05, 0.04, 3.3, frameMat, chamfer: 0.004)
+            mh.position = SCNVector3(winX - 0.02, 1.95, winZ)
+            room.addChildNode(mh)
+            // daylight spilling from the window
+            let daylight = SCNNode()
+            daylight.light = SCNLight()
+            daylight.light?.type = .omni
+            daylight.light?.color = UIColor(red: 1.0, green: 0.98, blue: 0.92, alpha: 1)
+            daylight.light?.intensity = 380
+            daylight.light?.attenuationEndDistance = 7
+            daylight.position = SCNVector3(3.9, 2.1, winZ)
+            room.addChildNode(daylight)
+
+            // Fabric sofa with back and side cushions
+            let fabric = SceneTextures.textured("tex_fabric_grey", tint: UIColor(red: 0.86, green: 0.85, blue: 0.83, alpha: 1), roughness: 0.92, repeatUV: 3)
+            let sofaX: Float = -0.9
+            let sofaBase = box(3.2, 0.34, 1.05, fabric, chamfer: 0.05)
+            sofaBase.position = SCNVector3(sofaX, 0.25, -4.75)
             room.addChildNode(sofaBase)
-
-            let sofaBack = SCNNode(geometry: SCNBox(width: 3.4, height: 0.68, length: 0.26, chamferRadius: 0.07))
-            sofaBack.geometry?.materials = [sofaMat]
-            sofaBack.position = SCNVector3(-0.9, 0.78, -5.02)
+            let sofaBack = box(3.2, 0.72, 0.26, fabric, chamfer: 0.07)
+            sofaBack.position = SCNVector3(sofaX, 0.74, -5.18)
             room.addChildNode(sofaBack)
-
-            let tableTop = SCNNode(geometry: SCNBox(width: 1.55, height: 0.07, length: 0.82, chamferRadius: 0.02))
-            let woodMat = SCNMaterial()
-            woodMat.diffuse.contents = UIColor(red: 0.38, green: 0.26, blue: 0.17, alpha: 1.0)
-            woodMat.roughness.contents = 0.52
-            tableTop.geometry?.materials = [woodMat]
-            tableTop.position = SCNVector3(-0.35, 0.48, -3.15)
-            room.addChildNode(tableTop)
-
-            for sx in [-0.68, 0.68] as [Float] {
-                for sz in [-0.32, 0.32] as [Float] {
-                    let leg = SCNNode(geometry: SCNBox(width: 0.05, height: 0.46, length: 0.05, chamferRadius: 0.005))
-                    leg.geometry?.materials = [frameMat]
-                    leg.position = SCNVector3(-0.35 + sx, 0.23, -3.15 + sz)
+            for sx in [-1.52, 1.52] as [Float] {
+                let arm = box(0.22, 0.34, 1.05, fabric, chamfer: 0.06)
+                arm.position = SCNVector3(sofaX + sx, 0.56, -4.75)
+                room.addChildNode(arm)
+            }
+            for i in 0..<3 {
+                let cushion = box(0.92, 0.16, 0.86, fabric, chamfer: 0.07)
+                cushion.position = SCNVector3(sofaX - 0.96 + Float(i) * 0.96, 0.49, -4.70)
+                room.addChildNode(cushion)
+            }
+            let pillowMat = SceneTextures.textured("tex_fabric_grey", tint: UIColor(red: 0.95, green: 0.90, blue: 0.80, alpha: 1), roughness: 0.95, repeatUV: 2)
+            for (px, tilt) in [(-2.05, 0.18), (0.25, -0.15)] as [(Float, Float)] {
+                let pillow = box(0.44, 0.42, 0.14, pillowMat, chamfer: 0.06)
+                pillow.position = SCNVector3(sofaX + px + 0.9, 0.76, -5.0)
+                pillow.eulerAngles = SCNVector3(-0.18, 0, tilt)
+                room.addChildNode(pillow)
+            }
+            for sx in [-1.45, 1.45] as [Float] {
+                for sz in [-0.42, 0.42] as [Float] {
+                    let leg = box(0.05, 0.09, 0.05, SceneTextures.textured("tex_walnut", roughness: 0.5), chamfer: 0.004)
+                    leg.position = SCNVector3(sofaX + sx, 0.045, -4.75 + sz)
                     room.addChildNode(leg)
                 }
             }
+
+            // Walnut coffee table with books and a dark bowl
+            let walnut = SceneTextures.textured("tex_walnut", roughness: 0.45)
+            let tableTop = box(1.55, 0.06, 0.82, walnut, chamfer: 0.012)
+            tableTop.position = SCNVector3(-0.35, 0.42, -3.15)
+            room.addChildNode(tableTop)
+            let metalLeg = solid(UIColor(red: 0.08, green: 0.08, blue: 0.09, alpha: 1), roughness: 0.35, metalness: 0.8)
+            for sx in [-0.68, 0.68] as [Float] {
+                for sz in [-0.32, 0.32] as [Float] {
+                    let leg = box(0.04, 0.40, 0.04, metalLeg, chamfer: 0.004)
+                    leg.position = SCNVector3(-0.35 + sx, 0.20, -3.15 + sz)
+                    room.addChildNode(leg)
+                }
+            }
+            let bookColors = [UIColor(red: 0.88, green: 0.86, blue: 0.80, alpha: 1), UIColor(red: 0.25, green: 0.27, blue: 0.30, alpha: 1)]
+            for (i, c) in bookColors.enumerated() {
+                let book = box(0.34 - CGFloat(i) * 0.03, 0.035, 0.25, solid(c, roughness: 0.7), chamfer: 0.004)
+                book.position = SCNVector3(-0.55, 0.467 + Float(i) * 0.036, -3.12)
+                book.eulerAngles.y = Float(i) * 0.12 - 0.05
+                room.addChildNode(book)
+            }
+            let bowl = SCNNode(geometry: SCNSphere(radius: 0.11))
+            bowl.geometry?.materials = [solid(UIColor(red: 0.10, green: 0.10, blue: 0.11, alpha: 1), roughness: 0.3)]
+            bowl.scale = SCNVector3(1, 0.55, 1)
+            bowl.position = SCNVector3(-0.05, 0.47, -3.2)
+            room.addChildNode(bowl)
+
+            // Tall plant in the left corner
+            func plant(at pos: SCNVector3, scale: Float, potColor: UIColor) {
+                let plant = SCNNode()
+                let pot = SCNNode(geometry: SCNCylinder(radius: 0.20, height: 0.36))
+                pot.geometry?.materials = [solid(potColor, roughness: 0.6)]
+                pot.position = SCNVector3(0, 0.18, 0)
+                plant.addChildNode(pot)
+                let soil = SCNNode(geometry: SCNCylinder(radius: 0.18, height: 0.02))
+                soil.geometry?.materials = [solid(UIColor(red: 0.16, green: 0.11, blue: 0.07, alpha: 1), roughness: 0.95)]
+                soil.position = SCNVector3(0, 0.36, 0)
+                plant.addChildNode(soil)
+                let leafMats = [
+                    solid(UIColor(red: 0.16, green: 0.36, blue: 0.15, alpha: 1), roughness: 0.55),
+                    solid(UIColor(red: 0.22, green: 0.45, blue: 0.18, alpha: 1), roughness: 0.55),
+                    solid(UIColor(red: 0.12, green: 0.30, blue: 0.12, alpha: 1), roughness: 0.55),
+                ]
+                for i in 0..<14 {
+                    let ang = Float(i) * 2.4
+                    let leaf = SCNNode(geometry: SCNSphere(radius: 0.16))
+                    leaf.geometry?.materials = [leafMats[i % 3]]
+                    leaf.scale = SCNVector3(0.45, 1.6, 0.12)
+                    let h = 0.55 + Float(i % 5) * 0.16
+                    leaf.position = SCNVector3(cos(ang) * 0.16, h, sin(ang) * 0.16)
+                    leaf.eulerAngles = SCNVector3(sin(ang) * 0.55, ang, cos(ang) * 0.55)
+                    plant.addChildNode(leaf)
+                }
+                plant.position = pos
+                plant.scale = SCNVector3(scale, scale, scale)
+                room.addChildNode(plant)
+            }
+            plant(at: SCNVector3(-3.6, 0, -5.0), scale: 1.35, potColor: UIColor(red: 0.20, green: 0.20, blue: 0.21, alpha: 1))
 
             scene.rootNode.addChildNode(room)
         }
 
         private func setupFirstPersonBlaster() {
-            blasterHolder.position = SCNVector3(0.30, -0.24, -0.58)
-            blasterHolder.eulerAngles = SCNVector3(0.05, -0.26, 0.04)
+            blasterHolder.position = SCNVector3(0.31, -0.25, -0.62)
+            blasterHolder.eulerAngles = SCNVector3(0.06, -0.30, 0.03)
             cameraNode.addChildNode(blasterHolder)
 
-            if let model = BlasterShowcaseView.loadUSDZNode(named: controller.weaponMeta.modelName, targetMaxExtent: 0.58) {
+            if let model = BlasterShowcaseView.loadUSDZNode(named: controller.weaponMeta.modelName, targetMaxExtent: 0.66) {
                 if controller.finish.id != "finish_arctic" {
                     BlasterShowcaseView.applyFinishTint(to: model, finish: controller.finish)
                 }
@@ -292,11 +415,11 @@ struct SimulatorArenaView: UIViewRepresentable {
             let specs: [(DroneArchetype, SIMD3<Float>, Float, Float)] = [
                 (.scout, SIMD3(-1.35, 1.88, -3.55), -0.36, 0.35),
                 (.shielder, SIMD3(0.55, 1.88, -3.35), 0.16, 0.25),
-                (.swarmer, SIMD3(1.62, 1.66, -3.10), 0.48, 0.45),
+                (.swarmer, SIMD3(1.70, 1.70, -3.10), 0.48, 0.45),
             ]
             for (arch, pos, angle, speed) in specs {
                 let modelName = GameCatalog.droneModelName(for: arch)
-                guard let node = BlasterShowcaseView.loadUSDZNode(named: modelName, targetMaxExtent: arch == .shielder ? 0.86 : 0.68) else { continue }
+                guard let node = BlasterShowcaseView.loadUSDZNode(named: modelName, targetMaxExtent: arch == .shielder ? 0.92 : (arch == .swarmer ? 0.62 : 0.80)) else { continue }
                 node.position = SCNVector3(pos.x, pos.y, pos.z)
                 node.faceTargetSafely(SCNVector3(0, 1.52, 0))
                 enemyRoot.addChildNode(node)
@@ -543,13 +666,22 @@ struct SimulatorArenaView: UIViewRepresentable {
             let dist = sqrt(dx * dx + dy * dy + dz * dz)
             guard dist > 0.05 else { return }
 
-            let cyl = SCNCylinder(radius: 0.015, height: CGFloat(dist))
+            let cyl = SCNCylinder(radius: 0.009, height: CGFloat(dist))
             let mat = SCNMaterial()
+            mat.lightingModel = .constant
             mat.diffuse.contents = UIColor.white
-            mat.emission.contents = color
             cyl.materials = [mat]
 
             let node = SCNNode(geometry: cyl)
+            let glow = SCNCylinder(radius: 0.024, height: CGFloat(dist))
+            let glowMat = SCNMaterial()
+            glowMat.lightingModel = .constant
+            glowMat.diffuse.contents = color
+            glowMat.transparency = 0.45
+            glowMat.blendMode = .add
+            glowMat.writesToDepthBuffer = false
+            glow.materials = [glowMat]
+            node.addChildNode(SCNNode(geometry: glow))
             node.position = SCNVector3((start.x + end.x) * 0.5, (start.y + end.y) * 0.5, (start.z + end.z) * 0.5)
             node.look(at: end, up: SCNVector3(0, 1, 0), localFront: SCNVector3(0, 1, 0))
             vfxRoot.addChildNode(node)
@@ -560,11 +692,12 @@ struct SimulatorArenaView: UIViewRepresentable {
         }
 
         private func addSparkBurst(at point: SCNVector3, color: UIColor, persistent: Bool) {
-            let count = persistent ? 14 : 10
+            let count = persistent ? 16 : 10
             for i in 0..<count {
-                let spark = SCNBox(width: 0.014, height: 0.014, length: 0.09, chamferRadius: 0.004)
+                let spark = SCNBox(width: 0.006, height: 0.006, length: CGFloat.random(in: 0.05...0.11), chamferRadius: 0.002)
                 let mat = SCNMaterial()
-                mat.diffuse.contents = UIColor.white
+                mat.lightingModel = .constant
+                mat.diffuse.contents = color
                 mat.emission.contents = color
                 spark.materials = [mat]
                 let n = SCNNode(geometry: spark)

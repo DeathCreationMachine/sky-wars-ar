@@ -47,6 +47,12 @@ struct BlasterShowcaseView: UIViewRepresentable {
 
         let scene = SCNScene()
         scene.background.contents = UIColor.clear
+        // Image-based studio lighting gives the PBR metals real reflections and
+        // shading, so the blaster reads as dark metal instead of flat white.
+        if let env = SceneTextures.image(named: "env_studio") {
+            scene.lightingEnvironment.contents = env
+            scene.lightingEnvironment.intensity = 1.35
+        }
 
         // Camera framed at a sleek 3/4 hero angle matching mockup-3-armory-home
         let cameraNode = SCNNode()
@@ -54,9 +60,14 @@ struct BlasterShowcaseView: UIViewRepresentable {
         camera.fieldOfView = 34
         camera.zNear = 0.05
         camera.zFar = 40
+        camera.wantsHDR = true
+        camera.bloomIntensity = 0.45
+        camera.bloomThreshold = 0.75
+        camera.bloomBlurRadius = 8
+        camera.exposureOffset = -0.15
         cameraNode.camera = camera
-        cameraNode.position = SCNVector3(0.0, 0.24, 1.38)
-        cameraNode.look(at: SCNVector3(0.0, 0.06, 0.0))
+        cameraNode.position = SCNVector3(0.0, 0.22, 1.30)
+        cameraNode.look(at: SCNVector3(0.0, 0.04, 0.0))
         scene.rootNode.addChildNode(cameraNode)
 
         // Studio 3-point + cyan holo under-glow lighting
@@ -64,7 +75,7 @@ struct BlasterShowcaseView: UIViewRepresentable {
         keyLight.light = SCNLight()
         keyLight.light?.type = .directional
         keyLight.light?.color = UIColor(red: 0.96, green: 0.98, blue: 1.0, alpha: 1.0)
-        keyLight.light?.intensity = 900
+        keyLight.light?.intensity = 650
         keyLight.eulerAngles = SCNVector3(-0.55, 0.45, 0)
         scene.rootNode.addChildNode(keyLight)
 
@@ -72,7 +83,7 @@ struct BlasterShowcaseView: UIViewRepresentable {
         fillLight.light = SCNLight()
         fillLight.light?.type = .directional
         fillLight.light?.color = UIColor(red: 0.55, green: 0.78, blue: 1.0, alpha: 1.0)
-        fillLight.light?.intensity = 550
+        fillLight.light?.intensity = 260
         fillLight.eulerAngles = SCNVector3(-0.2, -1.1, 0)
         scene.rootNode.addChildNode(fillLight)
 
@@ -80,7 +91,7 @@ struct BlasterShowcaseView: UIViewRepresentable {
         rimLight.light = SCNLight()
         rimLight.light?.type = .omni
         rimLight.light?.color = UIColor(red: 0.14, green: 0.87, blue: 1.0, alpha: 1.0)
-        rimLight.light?.intensity = 600
+        rimLight.light?.intensity = 380
         rimLight.position = SCNVector3(0.0, -0.18, 0.32)
         scene.rootNode.addChildNode(rimLight)
 
@@ -88,12 +99,12 @@ struct BlasterShowcaseView: UIViewRepresentable {
         ambient.light = SCNLight()
         ambient.light?.type = .ambient
         ambient.light?.color = UIColor(red: 0.24, green: 0.34, blue: 0.52, alpha: 1.0)
-        ambient.light?.intensity = 300
+        ambient.light?.intensity = 60
         scene.rootNode.addChildNode(ambient)
 
         // Pedestal
         if showPedestal, let pedNode = Self.loadUSDZNode(named: "pedestal_holo", targetMaxExtent: 0.68) {
-            pedNode.position = SCNVector3(0.0, -0.24, 0.0)
+            pedNode.position = SCNVector3(0.0, -0.25, 0.0)
             let slowSpin = SCNAction.repeatForever(SCNAction.rotateBy(x: 0, y: CGFloat.pi * 2, z: 0, duration: 24))
             pedNode.runAction(slowSpin)
             scene.rootNode.addChildNode(pedNode)
@@ -160,12 +171,18 @@ struct BlasterShowcaseView: UIViewRepresentable {
         for child in loaded.rootNode.childNodes {
             container.addChildNode(child.clone())
         }
+        // Rebuild imported USD materials as clean PBR materials BEFORE measuring,
+        // and measure in container space so scaled / rotated child nodes (the
+        // pedestal's rotated rings) cannot inflate the bounds.
+        container.normalizeImportedMaterials()
+        let wrapper = SCNNode()
+        wrapper.addChildNode(container)
         let (minVec, maxVec) = container.boundingBox
         let dx = maxVec.x - minVec.x
         let dy = maxVec.y - minVec.y
         let dz = maxVec.z - minVec.z
         let maxDim = max(dx, max(dy, dz))
-        if maxDim > 0.0001 {
+        if maxDim > 0.0001, maxDim.isFinite {
             let s = targetMaxExtent / maxDim
             container.scale = SCNVector3(s, s, s)
             let cx = (minVec.x + maxVec.x) * 0.5 * s
@@ -173,15 +190,6 @@ struct BlasterShowcaseView: UIViewRepresentable {
             let cz = (minVec.z + maxVec.z) * 0.5 * s
             container.position = SCNVector3(-cx, -cy, -cz)
         }
-        let wrapper = SCNNode()
-        wrapper.addChildNode(container)
-        // Rebuild every imported USD material as a fresh, fully opaque SceneKit
-        // material. Some exported UsdPreviewSurface graphs (for example the
-        // Crystal Scout's HoloCrystal) arrive with import state that can make the
-        // SceneKit renderer drop the whole frame on the Simulator, leaving combat
-        // black. Copying the visible PBR values into clean materials keeps the
-        // look while guaranteeing the arena draws.
-        wrapper.normalizeImportedMaterials()
         return wrapper
     }
 
@@ -228,8 +236,14 @@ struct BlasterShowcaseView: UIViewRepresentable {
 }
 
 extension SCNNode {
-    /// Replace USD-imported materials with clean opaque PBR materials that keep
-    /// the original base color, emission, metalness and roughness.
+    /// Replace USD-imported materials with clean PBR materials that keep the
+    /// original base color, emission, metalness and roughness.
+    ///
+    /// Blender writes emission as `emissiveColor * emissionStrength`, so glow
+    /// materials arrive with HDR emissive values (e.g. 4.8). Copied straight into
+    /// SceneKit those blow out to flat white/cyan and wipe out all shading, which
+    /// made every model look like an unlit toy. Compress values above 1 with a
+    /// Reinhard curve so glows stay coloured and surfaces keep their shading.
     func normalizeImportedMaterials() {
         enumerateHierarchy { node, _ in
             guard let geometry = node.geometry else { return }
@@ -237,13 +251,16 @@ extension SCNNode {
                 let material = SCNMaterial()
                 material.lightingModel = .physicallyBased
                 material.diffuse.contents = source.diffuse.contents
-                material.emission.contents = source.emission.contents
-                material.metalness.contents = source.metalness.contents
-                material.roughness.contents = source.roughness.contents
-                material.normal.contents = source.normal.contents
+                if let emission = source.emission.contents as? UIColor {
+                    material.emission.contents = SceneTextures.compressHDR(emission)
+                } else if source.emission.contents != nil {
+                    material.emission.contents = source.emission.contents
+                }
+                material.metalness.contents = source.metalness.contents ?? NSNumber(value: 0.2)
+                material.roughness.contents = source.roughness.contents ?? NSNumber(value: 0.4)
                 material.transparency = 1.0
                 material.blendMode = .replace
-                material.isDoubleSided = true
+                material.isDoubleSided = false
                 material.writesToDepthBuffer = true
                 material.readsFromDepthBuffer = true
                 return material
@@ -288,5 +305,45 @@ extension SCNNode {
         } else {
             simdOrientation = q
         }
+    }
+}
+
+/// Bundle texture lookup + colour helpers shared by the SceneKit screens.
+enum SceneTextures {
+    private static var cache: [String: UIImage] = [:]
+
+    static func image(named name: String) -> UIImage? {
+        if let hit = cache[name] { return hit }
+        guard let url = AssetLocator.url(forResource: name, withExtension: "png"),
+              let image = UIImage(contentsOfFile: url.path) else { return nil }
+        cache[name] = image
+        return image
+    }
+
+    /// Reinhard tone compression for HDR colours (components may exceed 1).
+    static func compressHDR(_ color: UIColor) -> UIColor {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        guard color.getRed(&r, green: &g, blue: &b, alpha: &a) else { return color }
+        func curve(_ v: CGFloat) -> CGFloat {
+            let x = max(0, v)
+            return x <= 1 ? x : 1 - 0.35 / (1 + (x - 1) * 1.6)
+        }
+        return UIColor(red: curve(r), green: curve(g), blue: curve(b), alpha: 1)
+    }
+
+    /// Physically based material using a bundled texture, tinted by `tint`.
+    static func textured(_ name: String, tint: UIColor = .white, roughness: CGFloat = 0.7, metalness: CGFloat = 0.0, repeatUV: CGFloat = 1) -> SCNMaterial {
+        let m = SCNMaterial()
+        m.lightingModel = .physicallyBased
+        if let img = image(named: name) {
+            m.diffuse.contents = img
+            m.diffuse.wrapS = .repeat
+            m.diffuse.wrapT = .repeat
+            m.diffuse.contentsTransform = SCNMatrix4MakeScale(Float(repeatUV), Float(repeatUV), 1)
+        }
+        m.multiply.contents = tint
+        m.roughness.contents = NSNumber(value: Double(roughness))
+        m.metalness.contents = NSNumber(value: Double(metalness))
+        return m
     }
 }

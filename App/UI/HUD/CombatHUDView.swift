@@ -51,20 +51,6 @@ struct CombatScreenView: View {
             )
             .allowsHitTesting(false)
 
-            // Off-Screen Red Edge Threat Indicators (Light Wars AR style)
-            HStack {
-                if controller.offScreenLeftThreat {
-                    EdgeThreatArrow(direction: .left)
-                        .padding(.leading, 14)
-                }
-                Spacer()
-                if controller.offScreenRightThreat {
-                    EdgeThreatArrow(direction: .right)
-                        .padding(.trailing, 14)
-                }
-            }
-            .allowsHitTesting(false)
-
             // Wave Announcement Banner
             if let banner = controller.waveBannerText {
                 VStack {
