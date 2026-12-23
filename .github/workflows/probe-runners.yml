@@ -1,0 +1,21 @@
+name: Runner Probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    name: probe-${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15, macos-26, macos-15-intel, macos-26-intel, xcode-27]
+    steps:
+      - name: Report runner
+        run: |
+          echo "RUNNER=${{ matrix.os }}"
+          uname -m
+          sw_vers
+          xcodebuild -version
