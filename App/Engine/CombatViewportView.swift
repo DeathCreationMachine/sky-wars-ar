@@ -133,8 +133,10 @@ struct SimulatorArenaView: UIViewRepresentable {
             sun.light = SCNLight()
             sun.light?.type = .directional
             sun.light?.color = UIColor(red: 1.0, green: 0.98, blue: 0.94, alpha: 1.0)
-            sun.light?.intensity = 520
-            sun.eulerAngles = SCNVector3(-0.62, -0.95, 0)
+            sun.light?.intensity = 460
+            // Angled from the window side but not straight onto the right wall,
+            // so that wall keeps its warm beige plaster instead of blowing out.
+            sun.eulerAngles = SCNVector3(-0.62, -0.62, 0)
             sun.light?.castsShadow = true
             sun.light?.shadowMode = .deferred
             sun.light?.shadowColor = UIColor(white: 0, alpha: 0.45)
@@ -211,7 +213,9 @@ struct SimulatorArenaView: UIViewRepresentable {
             room.addChildNode(rug)
 
             // Warm plaster walls
-            let wallMat = SceneTextures.textured("tex_wall", roughness: 0.9, repeatUV: 3)
+            // Slightly toned plaster so sunlit wall areas stay beige with visible
+            // texture rather than clipping to white.
+            let wallMat = SceneTextures.textured("tex_wall", tint: UIColor(red: 0.86, green: 0.85, blue: 0.83, alpha: 1), roughness: 0.9, repeatUV: 3)
             let backWall = SCNNode(geometry: SCNPlane(width: 14, height: 4.5))
             backWall.geometry?.materials = [wallMat]
             backWall.position = SCNVector3(0, 2.25, -5.8)
@@ -273,14 +277,17 @@ struct SimulatorArenaView: UIViewRepresentable {
             let mh = box(0.05, 0.04, 3.3, frameMat, chamfer: 0.004)
             mh.position = SCNVector3(winX - 0.02, 1.95, winZ)
             room.addChildNode(mh)
-            // daylight spilling from the window
+            // Daylight spilling from the window. Kept soft and pulled into the
+            // room: close to the right wall a stronger omni clipped the plaster
+            // beside the window to pure white.
             let daylight = SCNNode()
             daylight.light = SCNLight()
             daylight.light?.type = .omni
             daylight.light?.color = UIColor(red: 1.0, green: 0.98, blue: 0.92, alpha: 1)
-            daylight.light?.intensity = 140
-            daylight.light?.attenuationEndDistance = 7
-            daylight.position = SCNVector3(3.9, 2.1, winZ)
+            daylight.light?.intensity = 45
+            daylight.light?.attenuationStartDistance = 1.2
+            daylight.light?.attenuationEndDistance = 6
+            daylight.position = SCNVector3(3.2, 2.0, winZ)
             room.addChildNode(daylight)
 
             // Fabric sofa with back and side cushions

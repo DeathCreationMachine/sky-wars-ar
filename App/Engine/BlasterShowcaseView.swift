@@ -69,7 +69,9 @@ struct BlasterShowcaseView: UIViewRepresentable {
         // shading, so the blaster reads as dark metal instead of flat white.
         if let env = SceneTextures.image(named: "env_studio") {
             scene.lightingEnvironment.contents = env
-            scene.lightingEnvironment.intensity = 0.9
+            // Kept moderate: the studio map is bright, and at higher values the
+            // dark metallic panels pick up a milky sheen.
+            scene.lightingEnvironment.intensity = 0.6
         }
 
         // Camera framed at a sleek 3/4 hero angle matching mockup-3-armory-home
@@ -84,20 +86,23 @@ struct BlasterShowcaseView: UIViewRepresentable {
         scene.rootNode.addChildNode(cameraNode)
         coordinator.cameraNode = cameraNode
 
-        // Studio 3-point + cyan holo under-glow lighting
+        // Neutral studio 3-point lighting with a subtle cyan holo rim from the
+        // pedestal. The key and fill are near-white so the Pulse Carbine keeps
+        // its own dark-metallic slate / gunmetal panels; cyan is only a soft
+        // accent on the lower edges, never a wash over the whole rifle.
         let keyLight = SCNNode()
         keyLight.light = SCNLight()
         keyLight.light?.type = .directional
-        keyLight.light?.color = UIColor(red: 0.96, green: 0.98, blue: 1.0, alpha: 1.0)
-        keyLight.light?.intensity = 780
+        keyLight.light?.color = UIColor(red: 1.0, green: 0.99, blue: 0.97, alpha: 1.0)
+        keyLight.light?.intensity = 720
         keyLight.eulerAngles = SCNVector3(-0.55, 0.45, 0)
         scene.rootNode.addChildNode(keyLight)
 
         let fillLight = SCNNode()
         fillLight.light = SCNLight()
         fillLight.light?.type = .directional
-        fillLight.light?.color = UIColor(red: 0.55, green: 0.78, blue: 1.0, alpha: 1.0)
-        fillLight.light?.intensity = 340
+        fillLight.light?.color = UIColor(red: 0.90, green: 0.93, blue: 0.97, alpha: 1.0)
+        fillLight.light?.intensity = 260
         fillLight.eulerAngles = SCNVector3(-0.2, -1.1, 0)
         scene.rootNode.addChildNode(fillLight)
 
@@ -105,15 +110,17 @@ struct BlasterShowcaseView: UIViewRepresentable {
         rimLight.light = SCNLight()
         rimLight.light?.type = .omni
         rimLight.light?.color = UIColor(red: 0.14, green: 0.87, blue: 1.0, alpha: 1.0)
-        rimLight.light?.intensity = 220
-        rimLight.position = SCNVector3(0.0, -0.18, 0.32)
+        rimLight.light?.intensity = 70
+        rimLight.light?.attenuationStartDistance = 0.05
+        rimLight.light?.attenuationEndDistance = 0.7
+        rimLight.position = SCNVector3(0.0, -0.20, 0.30)
         scene.rootNode.addChildNode(rimLight)
 
         let ambient = SCNNode()
         ambient.light = SCNLight()
         ambient.light?.type = .ambient
-        ambient.light?.color = UIColor(red: 0.24, green: 0.34, blue: 0.52, alpha: 1.0)
-        ambient.light?.intensity = 220
+        ambient.light?.color = UIColor(red: 0.50, green: 0.52, blue: 0.56, alpha: 1.0)
+        ambient.light?.intensity = 160
         scene.rootNode.addChildNode(ambient)
 
         // Pedestal
